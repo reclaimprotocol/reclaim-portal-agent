@@ -134,8 +134,9 @@ def _pinned_http_get(
     try:
         raw_socket.settimeout(15)
         if parsed.scheme == "https":
-            raw_socket = ssl.create_default_context().wrap_socket(
-                raw_socket, server_hostname=hostname)
+            context = ssl.create_default_context()
+            context.minimum_version = ssl.TLSVersion.TLSv1_2
+            raw_socket = context.wrap_socket(raw_socket, server_hostname=hostname)
         request = (
             f"GET {path} HTTP/1.1\r\nHost: {host_header}\r\n"
             f"User-Agent: {_USER_AGENT}\r\nAccept: text/html,application/xhtml+xml,*/*;q=0.8\r\n"
