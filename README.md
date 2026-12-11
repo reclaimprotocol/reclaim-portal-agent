@@ -226,6 +226,53 @@ portals remain excluded.
 
 ---
 
+### Passive signup-access audit and manual-review CSV
+
+Portal discovery confirms that a URL looks like a student-facing login page;
+it does **not** prove that only current students can create accounts or sign
+in. Use `scripts/audit_signup_access.py` to inspect public login pages and
+limited same-host signup routes with read-only GET requests. It never submits
+forms or creates accounts, and it does not modify the spreadsheet.
+
+The report includes every non-empty portal URL because a passive scan cannot
+prove student-only eligibility. `signup_access_status` records visible cues
+(such as a reachable signup route, a claimed school-email restriction, or an
+SSO/invitation cue); every row remains `manual_review_required=true`. Claims
+about email-domain restrictions are not treated as verified enforcement.
+
+During discovery, the agent also checks the login page before acceptance. A
+visible account-creation phrase, signup control, or known same-site signup
+route (including supported non-English signals) holds that candidate out of
+automatic portal output pending human review. The runner records it in
+`Blocked Sites` as `signup_review`, with the signal in Details. This is a
+conservative review flag: it does not prove that a signup flow accepts
+arbitrary email addresses, and it can require a human to clear a false positive
+such as a course-registration control.
+
+Read a Google Sheets portal tab and save the review CSV locally:
+
+```bash
+.venv/bin/python scripts/audit_signup_access.py \
+  --sheet-id "<spreadsheet-id>" \
+  --portal-tab "Top500Sixth Portals" \
+  --output-csv output/top500sixth_signup_manual_review.csv
+```
+
+Or audit an exported CSV with `orgId`, `portal url`, and optionally `tnc url`:
+
+```bash
+.venv/bin/python scripts/audit_signup_access.py \
+  --input-csv portals.csv \
+  --output-csv output/signup_manual_review.csv
+```
+
+Add `--use-configured-proxies` to use the agent's country-aware proxy routing.
+Both portal and proxy hostnames are resolved and pinned to public IPs for the
+connection; redirects are followed only on the original portal host. Response
+bodies and same-site signup checks are bounded. CSV fields are escaped against
+spreadsheet formula injection. A reachable signup form is a review flag, not
+proof that the site accepts arbitrary users or that its offer is unsafe.
+
 ## 1. The five layers
 
 | | Layer | Job | Module |
