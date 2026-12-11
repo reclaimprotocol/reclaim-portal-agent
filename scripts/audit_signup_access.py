@@ -57,6 +57,15 @@ def _value(row: list[str], index: int | None) -> str:
     return str(row[index]).strip() if index is not None and index < len(row) else ""
 
 
+def _safe_csv_cell(value: object) -> str:
+    """Prevent spreadsheet formula execution when review CSVs are opened."""
+    text = str(value or "")
+    stripped = text.lstrip()
+    if text[:1] in {"\t", "\r", "\n"} or (stripped and stripped[0] in "=+-@"):
+        return "'" + text
+    return text
+
+
 def _load_rows(args: argparse.Namespace) -> tuple[list[str], list[list[str]]]:
     if args.input_csv:
         with args.input_csv.open("r", newline="", encoding="utf-8-sig") as handle:
@@ -148,8 +157,10 @@ def run(args: argparse.Namespace) -> int:
         if done % 10 == 0 or done == total:
             logger.info("Progress %d/%d portal rows", done, total)
 
-    results = audit_portals(portals, _proxy_candidates if args.use_configured_proxies else None,
-                            max_workers=args.concurrency, progress_callback=progress)
+    results = audit_portals(portals,
+                            _proxy_candidates if args.use_configured_proxies else None,
+                            max_workers=args.concurrency,
+                            progress_callback=progress)
 
     args.output_csv.parent.mkdir(parents=True, exist_ok=True)
     with args.output_csv.open("w", newline="", encoding="utf-8") as handle:
@@ -158,8 +169,8 @@ def run(args: argparse.Namespace) -> int:
         report_headers = [headers[index] for index in report_indices]
         writer.writerow([*report_headers, *AUDIT_HEADERS])
         for (portal, row_values), result in zip(records, results):
-            writer.writerow([row_values[index] for index in report_indices]
-                            + [result[name] for name in AUDIT_HEADERS])
+            writer.writerow([_safe_csv_cell(row_values[index]) for index in report_indices]
+                            + [_safe_csv_cell(result[name]) for name in AUDIT_HEADERS])
     logger.info("Wrote %d manual-review rows to %s", len(results), args.output_csv)
     logger.info("Status counts: %s", dict(Counter(item["signup_access_status"] for item in results)))
     return 0
@@ -180,7 +191,7 @@ def main() -> int:
     parser.add_argument("--limit", type=int, default=0, help="optional cap; 0 audits all URLs")
     parser.add_argument("--concurrency", type=int, default=6)
     parser.add_argument("--use-configured-proxies", action="store_true",
-                        help="route by country using the agent's configured proxy providers")
+                        help="route by country; proxy and portal IPs are validated and pinned")
     args = parser.parse_args()
     if args.concurrency < 1:
         parser.error("--concurrency must be at least 1")

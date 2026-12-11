@@ -217,6 +217,8 @@ def _balanced_render_indexes(
             zip(eligible, static_checks)):
         if check[0]:
             continue
+        if "public signup signal:" in check[1].casefold():
+            continue
         if not _DIRECT_LOGIN_HINT_RE.search(str(portal.exact_url)):
             continue
         selected.append(index)
@@ -606,7 +608,8 @@ async def find_portals(
                 stats["rejected_non_student_portals"] += 1
             if (_DIRECT_LOGIN_HINT_RE.search(str(portal.exact_url))
                     or re.search(r"timeout|timed out|proxy|403|captcha|cloudflare|"
-                                 r"no password|no sign-in|no actionable", note, re.I)):
+                                 r"no password|no sign-in|no actionable|public signup signal",
+                                 note, re.I)):
                 review_candidates = stats.setdefault("review_candidates", [])
                 review_key = portal.exact_url.rstrip("/").casefold()
                 if (all(str(item.get("url") or "").rstrip("/").casefold()

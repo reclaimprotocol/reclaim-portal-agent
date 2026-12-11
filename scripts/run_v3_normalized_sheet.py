@@ -569,16 +569,18 @@ async def run(args: argparse.Namespace) -> None:
             blocked_host = (urlsplit(portal_url).hostname or "").lower()
             if not portal_url or not blocked_host:
                 continue
+            review_reason = _safe_error_detail(str(candidate.get("reason") or
+                                                    "Candidate not automatically verified"))
+            review_type = ("signup_review" if "public signup signal" in
+                           review_reason.casefold() else "verification_review")
             key = (org_id.casefold(), portal_url.rstrip("/").casefold(),
-                   blocked_host.casefold(), "verification_review")
+                   blocked_host.casefold(), review_type)
             if key in block_existing:
                 continue
             block_existing.add(key)
             new_block_rows.append([
                 org_id, name, country, candidate["website"], portal_url, "",
-                "verification_review",
-                _safe_error_detail(str(candidate.get("reason") or
-                                        "Candidate not automatically verified")),
+                review_type, review_reason,
                 blocked_host, "", args.tab, str(source_row), checked,
             ])
 

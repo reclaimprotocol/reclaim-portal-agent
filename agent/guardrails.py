@@ -53,6 +53,7 @@ from agent.graph_matcher import registrable_root
 from agent.languages import LOGIN_WORD_RE as _NATIVE_LOGIN_WORD_RE
 from agent.languages import STUDENT_AUDIENCE_RE as _NATIVE_STUDENT_AUDIENCE_RE
 from agent.regions import student_platform_fingerprint
+from agent.signup_signals import public_signup_signal
 
 logger = logging.getLogger("genie.guardrails")
 
@@ -1142,6 +1143,10 @@ async def verify_student_login_surface_rendered(
     if not html:
         return False, render_error, final_url
 
+    signup_reason = public_signup_signal(html, final_url)
+    if signup_reason:
+        return False, f"{REVIEW_PREFIX}{signup_reason}", final_url
+
     form_ok, form_reason = _login_form_evidence(html)
     control_ok, control_reason, control_target = _rendered_auth_control_target(
         html, final_url)
@@ -1265,6 +1270,8 @@ async def verify_student_login_surface_hybrid(
         return await _settle_by_clicking(best, country_hint)
     if static[1].startswith(ADMISSION_NOTE):
         return static
+    if "public signup signal:" in static[1].casefold():
+        return False, f"{REVIEW_PREFIX}{static[1]}", static[2]
     rendered = await verify_student_login_surface_rendered(
         url_path, render_timeout_seconds, country_hint=country_hint,
         official_domain=official_domain)
@@ -1425,6 +1432,9 @@ async def verify_student_login_surface(
     text = body.decode("utf-8", errors="ignore")
     if "html" not in content_type and "<html" not in text.lower() and "<form" not in text.lower():
         return False, "not an HTML login page", final_url
+    signup_reason = public_signup_signal(text, final_url)
+    if signup_reason:
+        return False, f"{REVIEW_PREFIX}{signup_reason}", final_url
     accepted, evidence = _login_form_evidence(text)
     control_ok, control_evidence, control_target = _rendered_auth_control_target(
         text, final_url)

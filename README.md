@@ -240,6 +240,15 @@ prove student-only eligibility. `signup_access_status` records visible cues
 SSO/invitation cue); every row remains `manual_review_required=true`. Claims
 about email-domain restrictions are not treated as verified enforcement.
 
+During discovery, the agent also checks the login page before acceptance. A
+visible account-creation phrase, signup control, or known same-site signup
+route (including supported non-English signals) holds that candidate out of
+automatic portal output pending human review. The runner records it in
+`Blocked Sites` as `signup_review`, with the signal in Details. This is a
+conservative review flag: it does not prove that a signup flow accepts
+arbitrary email addresses, and it can require a human to clear a false positive
+such as a course-registration control.
+
 Read a Google Sheets portal tab and save the review CSV locally:
 
 ```bash
@@ -258,10 +267,11 @@ Or audit an exported CSV with `orgId`, `portal url`, and optionally `tnc url`:
 ```
 
 Add `--use-configured-proxies` to use the agent's country-aware proxy routing.
-DNS targets resolving to private/local addresses are rejected, redirects are
-followed only on the original host, and response bodies and same-site signup
-checks are bounded. A reachable signup page is a review flag, not proof that
-the site accepts arbitrary users or that its offer is unsafe.
+Both portal and proxy hostnames are resolved and pinned to public IPs for the
+connection; redirects are followed only on the original portal host. Response
+bodies and same-site signup checks are bounded. CSV fields are escaped against
+spreadsheet formula injection. A reachable signup form is a review flag, not
+proof that the site accepts arbitrary users or that its offer is unsafe.
 
 ## 1. The five layers
 
